@@ -1,52 +1,56 @@
 ---
-title: DeepMind 把 2.8 万篇论文译成 Lean，被遗忘的事实只是藏了起来
+title: 26B 医疗 MoE 只激活 4B，代理技能开始按工种分装
 date: 2026-12-06T07:00:00+08:00
 type: news
 tags: [AI, 开源]
 status: published
-summary: 把这一期串起来的是一个更朴素的问题：AI 产出越来越多，怎么证明它对、稳、真的被忘掉。DeepMind 把 27,940 篇论文译成 Lean 4，拆成 42 个仓库、逾 8.5 万个文件，却在 README 里写明“预料会有错”。Drift Monitor 用 3.35B 小模型给便宜代理打漂移分，AUROC 从 0.552 拉到 0.960，顾问调用只占逐轮复核的 29%；Erasure Index 审了 3 个模型家族、6 种遗忘方法，发现多数“已遗忘”的事实只是被藏起来，重学只需未见过这些事实的模型 16%–31% 的步数。工程侧，Qe 用 CPU 专用引擎把 Qwen3.8-Flash-Next 的生成速度做到 llama.cpp 的 2 倍，OpenAI 的 mcpfs 把 MCP 服务器挂成只读文件系统。每条数字都带着自己的测试边界，正文逐条拆开。
+summary: 本期最值得看的是开源模型开始按场景切片：Google 的 MedGemma 2 用 26B MoE、推理只激活 4B，另给一个能离线跑在手机上的 E4B，把服务器与床边放进同一套开源权重。研究侧，NoteTaker 用 9B 笔记本模型把 40 任务流的平均成功率从 33.6% 拉到 53.8%；GRID 用有效电阻做扩散解码，在 95% 质量线下最多快 2 倍；水印则被证明会让不确定性评分掉 0.05–0.15。工程侧，Superpowers、Stitch Skills、AutoClip 等技能型项目同时冲上趋势榜，代理的能力正在被拆成可安装的行当，模型、评测与工具链也一起向“能不能落地”收拢。每条的口径与边界，正文逐条拆开。
 ---
 
 > AI / 大模型 / 开源 / GitHub 趋势，每日精选。
 
 ## 模型与研究
 
-**1. DeepMind 公开 Formal Papers：27,940 篇论文的 Lean 4 形式化，全部由 AI 生成**
-12 月 5 日公开的 google-deepmind/formal-papers 把 27,940 篇数学与计算机论文译成 Lean 4，按年代拆成 42 个伴生仓库，底层 PaperLib 含逾 85,000 个 Lean 文件；90% 以上论文发表于 2021 年以来，2026 年仓库就有近 5,500 篇。README 明确写着“预料会有错”：证明虽被内核检查，定义与定理陈述仍可能偏离原意，遇到缺失理论时用带私有公理的“megatheorem”兜底，作者可逐条追踪依赖。对需要机器复核证明的数学与形式化社区，这相当于把可检索的定理库一次性扩到万篇量级，但每条陈述是否忠实，仍要人来判断。
-[原文](https://github.com/google-deepmind/formal-papers)
+**1. MedGemma 2 开源：26B MoE 只激活 4B，另有能离线跑的 E4B**
+Google 12 月 3 日发布 MedGemma 2，基于 Gemma 4、用扩大的临床语料训练，分为 26B MoE 与 E4B 两档：前者推理只激活 4B 参数，兼顾服务端吞吐与本地部署，后者面向手机、平板与笔记本，可在完全离线的情况下处理患者史、临床评分与指南引用。官方称初代 MedGemma 在 18 个月里被下载超过 1,000 万次、衍生出 1,000 多个专用模型；新模型同日上架 Hugging Face、LiteRT-LM、llama.cpp、Ollama、Unsloth 与 MLX。
+[原文](https://blog.google/innovation-and-ai/technology/health/medgemma-2/)
 
-**2. Drift Monitor：3.35B 小模型给代理打漂移分，AUROC 从 0.552 升到 0.960**
-12 月 3 日挂上 arXiv 的 Drift Monitor 微调 3.35B 的 tiny-aya-global，从会话外部读代理轨迹并输出 0–100 漂移分，超过阈值才叫更贵的顾问模型。训练集把 16 种漂移模式各配一个“只差用户授权范围”的孪生样本，再混入 1,902 段真实会话，共 90,365 行；在 770 段留出会话上 AUROC 从 0.552 升到 0.960，干净步骤误报率从 100% 降到 5.4%。真实代理的 256 场会话里，残留的未授权文件从每场 2.48 个降到 0，任务检查通过率从 84% 升到 99%，顾问调用只占逐轮复核的 29%。
-[原文](https://arxiv.org/abs/2612.06122)
+**2. NoteTaker：9B 笔记本模型把 40 任务流成功率从 33.6% 拉到 53.8%**
+12 月 3 日的 NoteTaker 不再让代理把经验塞进固定记忆，而是训练一个 9B 的“笔记本模型”，在每个任务后重写持久笔记：先在教师生成的笔记更新上做 SFT，再用后续任务的奖励做 RL，让每条笔记只对它能影响到的未来任务负责。作者在 AppWorld、ALFWorld、MiniGrid 的 40 任务流上让 Qwen3.5-9B 解题，平均留出成功率从 33.6% 升到 53.8%，超过未训练模型配现有记忆框架，也超过若干更大的笔记本模型；增益还能迁移到未见工具、其他任务模型与更长的任务流。
+[原文](https://arxiv.org/abs/2612.06319)
 
-**3. Erasure Index：24 组“干净遗忘”里 15 组重学更快，事实更像被藏起来**
-同样 12 月 3 日的 Erasure Index 不再只看模型是否还答得出目标事实，而是用“重学成本”区分删除与隐藏：把重学步数除以模型当初学虚构事实的步数。作者审了 3 个 4B–8B 模型家族、6 种遗忘方法和 3 个事实问答基准；在 TOFU 上，干净遗忘的检查点重学只需未见过这些事实的模型 16%–31% 的步数，只学一半被遗忘事实还能带出另一半中的一部分，重复提问把某个检查点的遗忘召回从 0.08 抬到 0.78。在 24 组每个随机种子都“忘干净”的配置里，15 组重学快于学一组小虚构集，其余也没有一组表现为真正删除。这对监管场景的意义很直接：模型答不出目标事实，不等于权重里已经没有它。
-[原文](https://arxiv.org/abs/2612.05870)
+**3. GRID 把扩散解码的注意力边换成有效电阻，95% 质量下最多快 2 倍**
+掩码扩散 LLM 靠并行解掩码提速，但一次揭开互相依赖的 token 会掉质量；现有采样器只看直接注意力边，忽略多跳关系。12 月 3 日的 GRID 用电路里的有效电阻代替直连权重，把直接与间接路径一起算进耦合分数，且无需训练。作者构造 Dep-Bench（5 个数据集、4 种图结构）验证优势随依赖深度增长；在 ParallelBench 的 95% 质量线下最多快 2 倍，在 16 组模型与推理基准组合上相对 top-1 解码快 3–10 倍、相对最快竞品再高 7–11%。
+[原文](https://arxiv.org/abs/2612.06029)
 
-**4. NetHack+：17 个难度开关，长程智能体环境吞吐提到 NLE 的 2.1 倍**
-12 月 3 日的 NetHack+ 把 NetHack 改造成可配置的长程智能体环境：17 个难度设置、游戏状态存取、可替换的观测与动作接口，并接进 Gym 与 Prime Intellect 的 Verifiers；64 局/线程下吞吐是原 NLE 的 2.1 倍，还提出 BAL_min 指标，约束代理不能只往地下钻而不涨经验。初步实验里，接口与 harness 优化把 BAL_min 拉到约基线 1.5 倍，并放出 Prime-Agent-Exp 检查点供复跑。
-[原文](https://arxiv.org/abs/2612.06161)
+**4. 水印会拖累幻觉检测：token 概率评分掉 0.05–0.09，自一致性掉 0.10–0.15**
+监管在推 LLM 文本水印，但水印会改变选词，从而改掉不确定性量化（UQ）赖以打分的信号。12 月 3 日的论文在 SynthID 与 GumbelSoft 下系统评测：基于 token 概率的评分平均 AUROC 下降 0.05–0.09，基于多次采样一致性的评分下降 0.10–0.15，而后者正是商用 API 拿不到 token 概率时的常用替代。作者提出 echoed-salt generation：每次采样先让模型输出一个不同随机串、评分前再丢掉；在 4 种水印、5 个开源模型、4 个短文本数据集上，把自一致性恢复到无水印的 0.01 以内，并在两个商用模型上找回大部分损失。
+[原文](https://arxiv.org/abs/2612.06243)
+
+**5. 权重编辑的 48.1 分有多少来自推理配置？预注册复现给出 82%**
+MIT CSAIL 11 月报告称，GPT-6 Astra 无训练改写 Qwen3.5-0.8B 的 131,072 个权重，把 MATH-500 从 7.9 提到 48.1，并把原因归为修复推理循环；但原评测没报告模型默认的非思考模式。12 月 3 日的预注册复现补上这一组：按模型卡的非思考配置，未编辑模型已有 43.4%，收回 82% 的差距；编辑版在思考模式仍高 7.85 分，超过预注册的 5 分门槛，但每条答案多花 5.9 倍 token；关掉思考后，两者在 5 分 margin 内统计等价。结论不是“编辑无效”，而是大部分收益可以靠换推理配置逼近。
+[原文](https://arxiv.org/abs/2612.05890)
 
 ## 开源与工程
 
-**5. Qe：给 Qwen3.8-Flash-Next 写 CPU 专用引擎，生成速度做到 llama.cpp 的 2 倍**
-12 月 5 日登上 Hacker News 的 qe 是一个只跑 CPU 的 Qwen3.8-Flash-Next 推理引擎，目标机器是 Intel Core Ultra 7 265 加 128 GB DDR5，GGUF 读取、量化内核、路由、注意力索引、草稿头、视觉塔与 HTTP 服务全部自带，不依赖 libggml。作者自测 512 token 预填充 87–93 tok/s（llama.cpp 51.33），贪心生成 15.3–15.6 tok/s（7.65），640×480 图像编码 1.0 秒（2.1 秒）；代价是只针对这一台机器调优，换硬件未必复现。
-[原文](https://github.com/haschka/qe)
+**6. Superpowers 冲到 33.3 万星：把 15 个开发技能串成代理的强制流程**
+本周 GitHub 趋势榜上的 Superpowers 已有 333,309 star、单周 +6,175，MIT 许可。它把头脑风暴、写计划、TDD、子代理开发、代码评审、分支收尾等 15 个技能做成可组合的强制工作流：先问清目标，再把计划拆成 2–5 分钟的小任务，每个任务带文件路径、完整代码与验证步骤，然后交给子代理逐项执行并复审。仓库已适配 Claude Code、Codex、Cursor、Gemini CLI 等 16 种代理，卖点不是某个模型，而是把“怎么干活”从提示词里抽出来变成可安装的流程。
+[原文](https://github.com/obra/superpowers)
 
-**6. OpenAI 开源 mcpfs：把 MCP 服务器挂成只读文件系统**
-12 月 2 日创建的 openai/mcpfs 用 Rust 写了一个开发用演示：本地通过 FUSE、虚机通过 vhost-user virtio-fs 挂载 MCP 服务器，把资源、技能与工具分别映射到 resources/、skills/、tools/，工具本身变成可执行 Bash 脚本，参数可用命名选项或 JSON 传入。一次挂载最多投影 262,144 个节点，所有服务器共享 64 MiB 目录预算；官方明确标注“非生产可用”，因为挂载时会立刻拉取服务器目录，慢或坏的服务器会拖住整个挂载。
-[原文](https://github.com/openai/mcpfs)
+**7. Google 把 16 个 Stitch 技能打成 3 个插件，8 个直接走 MCP**
+Google Labs 的 stitch-skills 本周新增 2,963 star，总数到 16,705，Apache-2.0。仓库把 16 个面向 Stitch 的 Agent Skills 收进 3 个纯技能插件，其中 8 个通过 Stitch MCP 调用设计项目、页面与组件；安装后 Antigravity、Claude Code、Codex、Cursor、GitHub Copilot、OpenCode 都能读同一套 SKILL.md 与脚本。它把“生成界面”拆成可组合的步骤：先建项目与设计系统，再生成多套变体，最后按品牌色和版式落地，而不是让模型一次性吐出一整页 HTML。
+[原文](https://github.com/google-labs-code/stitch-skills)
 
-**7. Transformers 5.26 接入 WeatherNext 2、Liquid Codec 与 Molmo3**
-12 月 4 日的 Transformers v5.26.0 一次补进多类模型：DeepMind 的 WeatherNext 2 支持 0.25° 全分辨率与 1° Mini 权重，按六小时步长出集合预报；Liquid AI 的 Liquid Codec 把 24 kHz 音频压成 12 个码本、每码本 2,016 个码、12.5 Hz 的码流，支持批量与流式解码；Ai2 的 Molmo3 复用 SigLIP 2 视觉塔与 Qwen3 文本解码器，新增 grounding head，可输出指向、分割、深度、表面法线与 3D 框。三条接入分别落在天气预报、音频编解码与空间 grounding 上，都是推理与多模态侧的实际缺口，而不是单纯把模型名加进列表。
-[原文](https://github.com/huggingface/transformers/releases/tag/v5.26.0)
+**8. AutoClip v1.6：36 个模板、6 路直播回放，本地剪辑不再按订阅收费**
+开源剪辑工具 AutoClip 本周 +4,676 star，总数 22,343，MIT。v1.6 把模板扩到 36 个：5 个内置、31 个可热更新，其中 14 个品牌变量旗舰、5 个本地 ONNX 三层 3D 深度模板、2 个 GSAP 动效模板；大字穿过人物的效果在 CPU 上能跑到 119 FPS。它还支持 6 路直播回放、20 种语言界面与完全离线的桌面流程，MCP 接口可让 Claude Code、Cursor、Codex 直接调用剪辑；对播客、访谈和游戏直播来说，省掉的是上传队列与月费，而不是画质。
+[原文](https://github.com/zhouxiaoka/autoclip)
 
-**8. Orca 日更到 v1.4.291：158k star 的“bot 舰队”把订阅变成并发代理**
-12 月 5 日的 Orca v1.4.291 继续按天发版：它让用户用自己的 Claude Code、Codex、Grok 等订阅跑一支 bot 舰队，可从 Slack、Linear、GitHub 派活，在桌面、手机或远程 runtime 接管，bot 的 SOUL.md 与 MEMORY.md 都是可读可改的 Markdown。仓库已有 158,191 star，本周新增 14,211；这一版补上消息回复、代理选择器、bot 任务转派与自动账号切换（实验性），并让无头会话在 orcad 重启后继续跑。
-[原文](https://github.com/stablyai/orca/releases/tag/v1.4.291)
+**9. Diagram Design 用 54 种图 × 3 套变体，把“AI 画图”做成可检查的 HTML**
+Diagram Design 本周 +4,880 star，总数 79,543，MIT。它把 54 种图各做 3 个静态变体（浅色、深色、完整编辑风），共 162 个自包含 HTML+SVG 模板，没有 JS、没有外部图片，也没有 Mermaid 那种圆角方块味；另附 87 个单色 IT/云图标。默认皮肤在 CI 里要求正文对比度 4.5:1、关键标记 3:1，并检查节点重叠与连线穿越；一张 12 节点的 draw.io 图会被压到 8 个节点以内，删掉的是没有连线的便签，而不是信息本身。
+[原文](https://github.com/cathrynlavery/diagram-design)
 
-**9. OpenUI 1.2.1：用 67% 更少的 token 流式生成界面**
-12 月 4 日发布的 OpenUI 1.2.1 把“生成式 UI”做成开放标准：模型不再只吐文本，而是按组件库生成可流式解析的 OpenUI Lang，官方称同等界面比 JSON 少用最多 67% 的 token。核心与 React、Vue、Svelte、Angular 四套 runtime 解耦，组件契约用 Zod 定义，渲染器在 token 到达时逐步挂载；仓库 18,152 star，本周新增 1,386，还提供 LangChain/LangGraph 与 A2UI 适配包。
-[原文](https://github.com/thesysdev/openui/releases)
+**10. App Store 合规技能：128 个拒审模式、117 个截止日，提交前先扫一遍**
+App Store Compliance 本周 +3,284 star，总数 11,226。它把 128 个有记录的拒审模式、117 个监管截止日、17 项移动安全要求做成 agent 可执行的检查：其中 127 个模式进入扫描、116 个能由代码直接命中，25 条 Apple 要求轨道持续跟踪隐私清单、AI 披露与年龄分级；安装后在提交前跑一次，退出码 2 表示命中严重问题，3 表示扫描不完整。作者给出的背景很硬：Apple 一年约 777 万次提交、约 193 万次被拒，接近四分之一，而 AI 快速生成的 App 最容易漏掉隐私清单。
+[原文](https://github.com/mjmirza/app-store-compliance)
 
 *本期由站点自动生成 · 信息以原文为准。*
